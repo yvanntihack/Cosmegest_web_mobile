@@ -14,9 +14,9 @@ if (typeof window !== 'undefined') {
     try {
       const payload = {
         message: ev.message,
-        filename: (ev as any).filename,
-        lineno: (ev as any).lineno,
-        colno: (ev as any).colno,
+        filename: ev.filename,
+        lineno: ev.lineno,
+        colno: ev.colno,
         stack: (ev.error && ev.error.stack) || undefined,
         time: new Date().toISOString(),
         userAgent: navigator.userAgent,
@@ -24,7 +24,7 @@ if (typeof window !== 'undefined') {
       }
       console.error('Global error captured:', payload)
       localStorage.setItem('lastClientError', JSON.stringify(payload))
-    } catch (e) {
+    } catch {
       /* ignore */
     }
   })
@@ -32,14 +32,14 @@ if (typeof window !== 'undefined') {
   window.addEventListener('unhandledrejection', (ev) => {
     try {
       const payload = {
-        reason: (ev as any).reason,
+        reason: ev.reason,
         time: new Date().toISOString(),
         userAgent: navigator.userAgent,
         href: location.href,
       }
       console.error('Unhandled promise rejection:', payload)
       localStorage.setItem('lastClientError', JSON.stringify(payload))
-    } catch (e) {
+    } catch {
       /* ignore */
     }
   })
@@ -47,8 +47,8 @@ if (typeof window !== 'undefined') {
   // Initialize offline queue syncing (will no-op in non-browser env)
   try {
     initOfflineSync()
-  } catch (e) {
-    console.warn('failed to initialize offline sync', e)
+  } catch (error) {
+    console.warn('failed to initialize offline sync', error)
   }
 }
 

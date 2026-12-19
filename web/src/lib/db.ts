@@ -1,12 +1,14 @@
 import Dexie from "dexie";
 
+export type JsonValue = string | number | boolean | null | undefined | JsonValue[] | { [key: string]: JsonValue };
+
 export type OfflineOp = {
   id: string;
   type: string;
-  payload: any;
+  payload: JsonValue;
   createdAt: number;
   status: "pending" | "syncing" | "synced" | "failed";
-  result?: any;
+  result?: JsonValue;
   error?: string;
 };
 

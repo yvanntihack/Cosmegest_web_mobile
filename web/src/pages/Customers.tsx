@@ -77,23 +77,32 @@ export default function Customers() {
   };
 
   const [search, setSearch] = useState("");
+  const [pendingCustomers, setPendingCustomers] = useState<Array<Customer & { id: string; name: string; code: string; phone: string; segment: string }>>([]);
 
-  if (isLoading) return <div className="loading-state">Chargement...</div>;
-
-    const [pendingCustomers, setPendingCustomers] = useState<Array<any>>([]);
-    useEffect(() => {
-      let mounted = true;
-      (async () => {
-        try {
-          const q = await getQueue();
-          const pc = q.filter((op) => op.type === "create_customer").map((op: any) => ({ id: op.id, name: op.payload?.name ?? "Client hors-ligne", code: op.payload?.code ?? "", phone: op.payload?.phone ?? "", segment: op.payload?.segment ?? "" }));
-          if (mounted) setPendingCustomers(pc);
-        } catch (e) {
-          if (mounted) setPendingCustomers([]);
-        }
-      })();
-      return () => { mounted = false; };
-    }, []);
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      try {
+        const q = await getQueue();
+        const pc = q
+          .filter((op) => op.type === "create_customer")
+          .map((op) => {
+            const payload = op.payload as Record<string, unknown>;
+            return {
+              id: op.id,
+              name: String(payload.name ?? "Client hors-ligne"),
+              code: String(payload.code ?? ""),
+              phone: String(payload.phone ?? ""),
+              segment: String(payload.segment ?? ""),
+            } as Customer & { id: string; name: string; code: string; phone: string; segment: string };
+          });
+        if (mounted) setPendingCustomers(pc);
+      } catch {
+        if (mounted) setPendingCustomers([]);
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
 
   const filteredCustomers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -103,6 +112,8 @@ export default function Customers() {
       return hay.includes(q);
     });
   }, [customers, search]);
+
+  if (isLoading) return <div className="loading-state">Chargement...</div>;
 
   const todayKey = new Date().toISOString().slice(0, 10);
   type CustomerWithMeta = Customer & { created_at?: string | null };

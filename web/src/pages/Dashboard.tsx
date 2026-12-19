@@ -33,7 +33,7 @@ export default function Dashboard() {
   const performance = useMemo(() => {
     const today = new Date();
 
-    let days: { key: string; label: string; total: number; count: number }[] = [];
+    let days: { key: string; label: string; total: number; count: number }[];
 
     if (periodDays === "today") {
       const date = new Date(today);

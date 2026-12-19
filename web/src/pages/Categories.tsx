@@ -18,6 +18,7 @@ export default function Categories() {
   const [name, setName] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState("");
 
   const resetForm = () => {
     setName("");
@@ -50,15 +51,13 @@ export default function Categories() {
     }
   };
 
-  const [search, setSearch] = useState("");
-
-  if (isLoading) return <div className="loading-state">Chargement...</div>;
-
   const filteredCategories = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return categories ?? [];
     return (categories ?? []).filter((c) => (c.name || "").toLowerCase().includes(q));
   }, [categories, search]);
+
+  if (isLoading) return <div className="loading-state">Chargement...</div>;
 
   return (
     <div className="page">

@@ -6,15 +6,15 @@ type State = {
   errorInfo?: React.ErrorInfo | null
 }
 
-const persistError = (payload: Record<string, any>) => {
+const persistError = (payload: Record<string, unknown>) => {
   try {
     localStorage.setItem('lastClientError', JSON.stringify(payload))
-  } catch (e) {
+  } catch {
     // ignore
   }
 }
 
-export default class ErrorBoundary extends React.Component<React.PropsWithChildren<{}>, State> {
+export default class ErrorBoundary extends React.Component<{ children?: React.ReactNode }, State> {
   state: State = { hasError: false }
 
   static getDerivedStateFromError() {
@@ -24,7 +24,7 @@ export default class ErrorBoundary extends React.Component<React.PropsWithChildr
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     const payload = {
       message: error?.message,
-      stack: (error as any)?.stack,
+      stack: error.stack,
       componentStack: errorInfo.componentStack,
       time: new Date().toISOString(),
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
@@ -44,7 +44,7 @@ export default class ErrorBoundary extends React.Component<React.PropsWithChildr
             <pre style={{ whiteSpace: 'pre-wrap', maxHeight: 300, overflow: 'auto' }}>
               {this.state.error.message}
               {'\n'}
-              {(this.state.error as any).stack}
+              {this.state.error.stack}
             </pre>
           )}
         </div>

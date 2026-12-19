@@ -41,7 +41,7 @@ export default function DashboardLayout() {
       try {
         const q = await getQueue();
         setPendingCount(q.length);
-      } catch (e) {
+      } catch {
         setPendingCount(0);
       }
     };

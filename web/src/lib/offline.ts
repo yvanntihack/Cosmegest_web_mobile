@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import db, { type OfflineOp, getAllQueue, addQueueOp, updateQueueOp, getMap as dbGetMap, setMapping as dbSetMapping, migrateFromLocalStorage } from "./db";
+import db, { type JsonValue, type OfflineOp, getAllQueue, addQueueOp, updateQueueOp, getMap as dbGetMap, setMapping as dbSetMapping, migrateFromLocalStorage } from "./db";
 
 function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -13,7 +13,7 @@ export async function clearQueue() {
   return await db.queue.clear();
 }
 
-export async function enqueueOperation(type: string, payload: any) {
+export async function enqueueOperation(type: string, payload: JsonValue) {
   const op: OfflineOp = {
     id: makeId(),
     type,
@@ -38,48 +38,48 @@ export async function getMap() {
   return await loadMap();
 }
 
-function resolveTempIdsInObject(obj: any, map: Record<string, string>): any {
-  if (!obj || typeof obj !== "object") return obj;
-  if (Array.isArray(obj)) return obj.map((v) => (typeof v === "string" ? map[v] ?? v : resolveTempIdsInObject(v, map)));
-  const res: any = {};
-  for (const k of Object.keys(obj)) {
-    const v = obj[k];
-    if (typeof v === "string") {
-      res[k] = map[v] ?? v;
-    } else if (typeof v === "object" && v !== null) {
-      res[k] = resolveTempIdsInObject(v, map);
-    } else {
-      res[k] = v;
-    }
+function resolveTempIdsInObject(obj: JsonValue, map: Record<string, string>): JsonValue {
+  if (obj === null || typeof obj !== "object") {
+    return typeof obj === "string" ? map[obj] ?? obj : obj;
   }
-  return res;
+  if (Array.isArray(obj)) return obj.map((value) => resolveTempIdsInObject(value, map));
+  const result: Record<string, JsonValue> = {};
+  for (const key of Object.keys(obj)) {
+    result[key] = resolveTempIdsInObject(obj[key], map);
+  }
+  return result;
+}
+
+function getResultId(result: JsonValue | undefined): string | null {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return null;
+  const id = result.id;
+  return typeof id === "string" ? id : null;
 }
 
 async function processOp(op: OfflineOp) {
   try {
     if (op.type === "create_customer") {
-      const { data, error } = await supabase.from("customers").insert(op.payload).select();
+      const { data, error } = await supabase.from("customers").insert(op.payload as never).select();
       if (error) throw error;
-      op.result = data?.[0] ?? null;
+      op.result = data?.[0] as JsonValue ?? null;
       op.status = "synced";
       return op;
     }
 
     if (op.type === "create_invoice") {
-      const { data, error } = await supabase.from("invoices").insert(op.payload).select();
+      const { data, error } = await supabase.from("invoices").insert(op.payload as never).select();
       if (error) throw error;
-      op.result = data?.[0] ?? null;
+      op.result = data?.[0] as JsonValue ?? null;
       op.status = "synced";
       return op;
     }
 
-    // fallback: mark as failed for unknown types
     op.status = "failed";
     op.error = `unknown operation type ${op.type}`;
     return op;
-  } catch (err: any) {
+  } catch (error: unknown) {
     op.status = "failed";
-    op.error = String(err?.message ?? err);
+    op.error = error instanceof Error ? error.message : String(error);
     return op;
   }
 }
@@ -95,8 +95,8 @@ export async function processQueueOnce() {
     if (Object.keys(map).length) {
       try {
         item.payload = resolveTempIdsInObject(item.payload, map);
-      } catch (e) {
-        console.warn("offline: failed to resolve temp ids", e);
+      } catch (error) {
+        console.warn("offline: failed to resolve temp ids", error);
       }
     }
 
@@ -105,8 +105,9 @@ export async function processQueueOnce() {
     const res = await processOp(item);
     // if we created a customer and have a real id, add mapping from op.id -> real id
     try {
-      if (item.type === "create_customer" && res.result && res.result.id) {
-        await setMapping(item.id, String(res.result.id));
+      const resultId = getResultId(res.result);
+      if (item.type === "create_customer" && resultId) {
+        await setMapping(item.id, resultId);
         // after mapping, try to replace other queued payloads
         const updatedMap = await loadMap();
         for (const other of q) {
@@ -115,8 +116,8 @@ export async function processQueueOnce() {
           await updateQueueOp(other);
         }
       }
-    } catch (e) {
-      console.warn("offline: set mapping failed", e);
+    } catch {
+      console.warn("offline: set mapping failed");
     }
 
     // update queue entry
@@ -148,8 +149,9 @@ export async function retryOperation(opId: string) {
     op.status = "syncing";
     await updateQueueOp(op);
     const res = await processOp(op);
-    if (op.type === "create_customer" && res.result && res.result.id) {
-      await setMapping(op.id, String(res.result.id));
+    const resultId = getResultId(res.result);
+    if (op.type === "create_customer" && resultId) {
+      await setMapping(op.id, resultId);
     }
     await updateQueueOp(res);
     return res;

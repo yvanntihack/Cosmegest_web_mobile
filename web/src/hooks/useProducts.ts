@@ -76,13 +76,6 @@ export const useUpdateProduct = () => {
         category_id: updates?.category_id ?? null,
       } as Partial<Product>;
 
-      // Only include price fields if explicitly provided to avoid overwriting existing values
-      if (Object.prototype.hasOwnProperty.call(updates, 'price_type')) {
-        (payload as any).price_type = updates.price_type;
-      }
-      if (Object.prototype.hasOwnProperty.call(updates, 'wholesale_price')) {
-        (payload as any).wholesale_price = updates.wholesale_price == null ? null : updates.wholesale_price;
-      }
       const { data, error } = await supabase
         .from("products")
         .update(payload)

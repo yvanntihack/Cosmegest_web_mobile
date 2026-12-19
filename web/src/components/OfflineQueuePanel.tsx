@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getQueue, processQueueOnce, clearQueue, retryOperation, getMap, migrateLocalToDB } from "../lib/offline";
+import type { OfflineOp } from "../lib/db";
 
 function fmtDate(ts: number) {
   try {
@@ -10,7 +11,7 @@ function fmtDate(ts: number) {
 }
 
 export default function OfflineQueuePanel() {
-  const [queue, setQueue] = useState<any[]>([]);
+  const [queue, setQueue] = useState<OfflineOp[]>([]);
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
@@ -94,7 +95,7 @@ export default function OfflineQueuePanel() {
                     <div style={{ fontWeight: 800 }}>{op.status}</div>
                     {op.error && <div className="table-subtext" style={{ color: "#c2410c" }}>{op.error}</div>}
                     <div style={{ marginTop: 8 }}>
-                      <button className="secondary-button" onClick={async () => { try { await retryOperation(op.id); await refresh(); } catch (e) { alert('Retry failed'); } }} disabled={syncing || !navigator.onLine}>Retry</button>
+                      <button className="secondary-button" onClick={async () => { try { await retryOperation(op.id); await refresh(); } catch { alert('Retry failed'); } }} disabled={syncing || !navigator.onLine}>Retry</button>
                     </div>
                   </div>
                 </div>
@@ -130,7 +131,7 @@ function MappingList() {
       try {
         const m = await getMap();
         if (mounted) setMap(m);
-      } catch (e) {
+      } catch {
         if (mounted) setMap({});
       }
     })();

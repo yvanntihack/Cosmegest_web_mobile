@@ -25,20 +25,6 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const formatCurrency = (amount: number) => `${amount.toFixed(0)} FCFA`;
 
-const paymentMethodLabels: Record<string, string> = {
-  wave_mr: "Wave Mr",
-  wave_mme: "Wave Mme",
-  om_mme: "OM Mme",
-  om_mr: "OM Mr",
-  momo: "MoMo",
-  cash: "Espèces",
-};
-
-const formatPaymentMethods = (methods?: string[] | null) =>
-  methods?.length
-    ? methods.map((method) => paymentMethodLabels[method] ?? method).join(", ")
-    : "Non renseigné";
-
 const escapeHtml = (value: unknown) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -100,7 +86,6 @@ export default function Sales() {
     invoice_date?: string | null;
     created_at?: string | null;
     status?: string | null;
-    payment_methods?: string[] | null;
     total_amount?: number | string | null;
     invoice_lines?: InvoiceLine[];
   };
@@ -111,7 +96,6 @@ export default function Sales() {
     setCustomerId(invoice.customer_id ?? "");
     setInvoiceDate(invoice.invoice_date ?? today());
     setStatus(invoice.status ?? "emise");
-    setPaymentMethods(invoice.payment_methods ?? []);
     setFormError("");
     setLines(
       invoice.invoice_lines?.length
@@ -147,7 +131,7 @@ export default function Sales() {
   };
 
   const exportInvoicePdf = (invoice: Invoice) => {
-    const printableWindow = window.open("", "_blank", "width=430,height=700");
+    const printableWindow = window.open("", "_blank", "width=900,height=700");
     if (!printableWindow) return;
 
     const invoiceLines = (invoice.invoice_lines ?? []) as InvoiceLine[];
@@ -159,11 +143,9 @@ export default function Sales() {
 
         return `
           <tr>
-            <td class="product-cell">
-              <span class="product-name">${escapeHtml(line.products?.name || "Produit")}</span>
-              <span class="unit-price">${formatCurrency(unitPrice)} / unité</span>
-            </td>
+            <td>${escapeHtml(line.products?.name || "Produit")}</td>
             <td class="numeric">${quantity}</td>
+            <td class="numeric">${formatCurrency(unitPrice)}</td>
             <td class="numeric strong">${formatCurrency(totalPrice)}</td>
           </tr>
         `;
@@ -313,51 +295,10 @@ export default function Sales() {
               font-size: 12px;
               text-align: center;
             }
-            /* Ticket thermique 80 mm : lisible, compact et sans couleurs. */
-            @page { size: 80mm auto; margin: 3mm; }
-            body {
-              padding: 3mm;
-              color: #000;
-              font-family: "Arial Narrow", Arial, sans-serif;
-              font-size: 11px;
-              line-height: 1.3;
-              background: #fff;
-            }
-            .invoice-sheet { width: 74mm; max-width: 74mm; padding: 0; border: 0; }
-            .header {
-              display: block;
-              padding-bottom: 8px;
-              border-bottom: 1px dashed #000;
-              text-align: center;
-            }
-            .brand h1 { color: #000; font-size: 18px; letter-spacing: .04em; }
-            .brand p, .header > div:last-child p { margin: 2px 0; color: #000; font-size: 10px; }
-            .header h2 { margin: 8px 0 1px; color: #000; font-size: 13px; letter-spacing: .08em; }
-            .section { margin-top: 10px; }
-            .section-title { margin: 0 0 4px; color: #000; font-size: 10px; font-weight: 800; }
-            .info-grid { display: block; padding-bottom: 6px; border-bottom: 1px dashed #000; }
-            table { margin-top: 4px; }
-            .info-table th { width: 39%; color: #000; background: transparent; }
-            .info-table td { color: #000; font-weight: 600; }
-            th { padding: 4px 2px; color: #000; background: transparent; border-bottom: 1px dashed #000; font-size: 10px; }
-            td { padding: 5px 2px; border-bottom: 1px dotted #777; font-size: 11px; }
-            .product-cell { width: 54%; }
-            .product-name, .unit-price { display: block; }
-            .product-name { font-weight: 700; }
-            .unit-price { font-size: 9px; }
-            .numeric { white-space: nowrap; }
-            .strong { color: #000; font-weight: 800; }
-            .total { display: block; margin-top: 10px; }
-            .total-box {
-              width: 100%; min-width: 0; padding: 8px 2px; color: #000; background: #fff;
-              border-radius: 0; border-top: 2px solid #000; border-bottom: 2px solid #000; text-align: right;
-            }
-            .total-box span { display: inline; font-size: 11px; opacity: 1; }
-            .total-box strong { display: inline; margin: 0 0 0 8px; font-size: 16px; }
-            .footer { margin-top: 12px; padding-top: 8px; border-top: 1px dashed #000; color: #000; font-size: 10px; }
             @media print {
-              body { width: 74mm; padding: 0; background: #fff; }
-              .invoice-sheet { width: 74mm; max-width: 74mm; margin: 0; }
+              body { padding: 0; background: #ffffff; }
+              .invoice-sheet { border: 0; max-width: none; }
+              @page { margin: 14mm; }
             }
           </style>
         </head>
@@ -392,10 +333,6 @@ export default function Sales() {
                       <th>Statut</th>
                       <td>${escapeHtml(invoice.status)}</td>
                     </tr>
-                    <tr>
-                      <th>Mode de paiement</th>
-                      <td>${escapeHtml(formatPaymentMethods(invoice.payment_methods))}</td>
-                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -418,13 +355,14 @@ export default function Sales() {
               <table>
                 <thead>
                   <tr>
-                    <th>Article</th>
-                    <th class="numeric">Qté</th>
-                    <th class="numeric">Montant</th>
+                    <th>Produit</th>
+                    <th class="numeric">Quantite</th>
+                    <th class="numeric">Prix unitaire</th>
+                    <th class="numeric">Total</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${rows || '<tr><td colspan="3">Aucune ligne de facture.</td></tr>'}
+                  ${rows || '<tr><td colspan="4">Aucune ligne de facture.</td></tr>'}
                 </tbody>
               </table>
             </section>
@@ -478,7 +416,6 @@ export default function Sales() {
         customer_id: customerId,
         invoice_date: invoiceDate,
         status,
-        payment_methods: paymentMethods,
         total_amount: invoiceTotal,
       },
       lines: validLines.map((line) => ({
@@ -553,31 +490,36 @@ export default function Sales() {
         const map = await getMap();
         const q = queue.filter((op) => op.type === "create_invoice");
         const invs = q.map((op) => {
-          const header = op.payload?.header ?? {};
-          const linesPayload = op.payload?.lines ?? [];
+          const queuedPayload = op.payload as Record<string, unknown>;
+          const header = (queuedPayload.header as Record<string, unknown> | undefined) ?? {};
+          const linesPayload = (queuedPayload.lines as Array<Record<string, unknown>> | undefined) ?? [];
           let custName = "Client (hors-ligne)";
-          const resolvedCustomerId = map[header.customer_id] ?? header.customer_id;
+          const customerIdValue = String(header.customer_id ?? "");
+          const resolvedCustomerId = map[customerIdValue] ?? customerIdValue;
           const serverCustomer = customers?.find((c) => c.id === resolvedCustomerId);
           if (serverCustomer) custName = serverCustomer.name;
           else {
-            const createCust = queue.find((qop) => qop.type === "create_customer" && qop.id === header.customer_id);
-            if (createCust) custName = createCust.payload?.name ?? custName;
+            const createCust = queue.find((qop) => qop.type === "create_customer" && qop.id === customerIdValue);
+            if (createCust) {
+              const queuedCustomer = createCust.payload as Record<string, unknown>;
+              custName = String(queuedCustomer.name ?? custName);
+            }
           }
 
           return {
             id: op.id,
-            invoice_number: header.invoice_number ?? `TEMP-${op.id.slice(-6)}`,
+            invoice_number: String(header.invoice_number ?? `TEMP-${op.id.slice(-6)}`),
             customer_id: resolvedCustomerId,
             customers: { name: custName },
-            invoice_date: header.invoice_date,
+            invoice_date: String(header.invoice_date ?? ""),
             created_at: new Date(op.createdAt).toISOString(),
             status: op.status === "synced" ? "emise" : "brouillon",
-            total_amount: header.total_amount ?? linesPayload.reduce((s: number, l: any) => s + (Number(l.total_price) || 0), 0),
-            invoice_lines: linesPayload.map((l: any) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: l.unit_price, total_price: l.total_price })),
+            total_amount: header.total_amount ?? linesPayload.reduce((sum: number, line: Record<string, unknown>) => sum + (Number(line.total_price) || 0), 0),
+            invoice_lines: linesPayload.map((line: Record<string, unknown>) => ({ product_id: String(line.product_id ?? ""), quantity: Number(line.quantity) || 1, unit_price: Number(line.unit_price) || 0, total_price: Number(line.total_price) || 0 })),
           } as Invoice;
         });
         if (mounted) setPendingInvoices(invs);
-      } catch (e) {
+      } catch {
         if (mounted) setPendingInvoices([]);
       }
     })();
@@ -622,14 +564,9 @@ export default function Sales() {
   }, [products, productSearch]);
 
   useEffect(() => {
-    try {
-      console.debug('Sales: productSearch=', productSearch, 'productsForSelect=', productsForSelect?.length ?? 0);
-    } catch (e) {
-      // ignore
-    }
+    console.debug('Sales: productSearch=', productSearch, 'productsForSelect=', productsForSelect?.length ?? 0);
   }, [productSearch, productsForSelect]);
 
-  try {
   return (
     <div className="page">
       {isLoading && <div className="loading-state">Chargement...</div>}
@@ -960,21 +897,4 @@ export default function Sales() {
       </div>
     </div>
     );
-  } catch (err) {
-    console.error("Sales render error:", err);
-    return (
-      <div className="page">
-        <div className="page-header">
-          <div>
-            <p className="eyebrow">Commercial</p>
-            <h1 className="page-title">Ventes</h1>
-            <p className="page-description">Une erreur est survenue lors du rendu de la page. Ouvrez la console du navigateur pour plus d'informations.</p>
-          </div>
-        </div>
-        <div className="data-card">
-          <div className="empty-state">Erreur de rendu — consultez la console.</div>
-        </div>
-      </div>
-    );
-  }
 }
